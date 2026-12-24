@@ -11,6 +11,13 @@ import { detectNeed, type NeedKind } from '../lib/brief';
 import { buildDeliverables, buildProductionPack, DEFAULT_BUDGET_CAP_USD, DEFAULT_RETAKE_PCT, DEFAULT_RESERVE_PCT, type ProductionPackInput } from '../lib/pack';
 import { formatDayMonthYear } from '../lib/dates';
 
+/** Parse a budget answer like "25 $" / "25 USD" / "25 €" → number (USD cap). */
+function parseBudget(raw?: string): number | undefined {
+  if (!raw) return undefined;
+  const n = parseFloat(raw.replace(/[^0-9.,]/g, '').replace(',', '.'));
+  return isFinite(n) && n > 0 ? n : undefined;
+}
+
 interface Props {
   task: string;
   /** estimated LLM tokens cost for writing the prompt (USD) */
@@ -34,12 +41,20 @@ export function MediaConsulting({ task, redactionUsd, answers }: Props) {
   const isMedia = need.kind === 'video' || need.kind === 'image' || need.kind === 'audio' || need.kind === 'mixte';
 
   // --- Inputs (controlled) ---
-  const [budgetCap, setBudgetCap] = useState<number>(DEFAULT_BUDGET_CAP_USD);
-  const [videos, setVideos] = useState<number>(3);
+  const [budgetCap, setBudgetCap] = useState<number>(parseBudget(answers['budget']) ?? DEFAULT_BUDGET_CAP_USD);
+  const [videos, setVideos] = useState<number>(Math.max(1, Number(answers['nb_videos']) || 3));
   const [segmentsPerVideo, setSegmentsPerVideo] = useState<number>(2);
   const [segmentDurationSec, setSegmentDurationSec] = useState<number>(5);
-  const [targetDuration, setTargetDuration] = useState<number>(20);
-  const [format, setFormat] = useState<string>('9:16');
+  const [targetDuration, setTargetDuration] = useState<number>(Math.max(1, Number(answers['duree']) || 20));
+  const [format, setFormat] = useState<string>(answers['format'] && FORMATS.includes(answers['format']) ? answers['format'] : '9:16');
+
+  // When precision answers arrive (or change), align the media plan with them.
+  React.useEffect(() => {
+    const b = parseBudget(answers['budget']); if (b) setBudgetCap(b);
+    const nv = Number(answers['nb_videos']); if (nv >= 1) setVideos(nv);
+    const d = Number(answers['duree']); if (d >= 1) setTargetDuration(d);
+    if (answers['format'] && FORMATS.includes(answers['format'])) setFormat(answers['format']);
+  }, [answers['budget'], answers['nb_videos'], answers['duree'], answers['format']]);
   const [videoModelId, setVideoModelId] = useState<string>('veo-fast');
   const [retakePct, setRetakePct] = useState<number>(DEFAULT_RETAKE_PCT);
   const [reservePct, setReservePct] = useState<number>(DEFAULT_RESERVE_PCT);

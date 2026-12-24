@@ -32,18 +32,18 @@ export const USAGE_PROFILES: UsageProfile[] = [
   // --- Vidéo (prix par seconde générée) ---
   {
     id: 'veo-fast', label: 'Veo Fast (Gemini)', kind: 'video', unit: 'second',
-    unitPriceUsd: 0.15, notes: 'Vidéo courte 720p, ~0,15 $/s généré (indicatif).',
-    sourceUrl: 'https://ai.google.dev/gemini-api/docs/pricing', verifiedAt: '2026-12-22',
+    unitPriceUsd: 0.08, notes: 'Veo 3.1 Fast 720p sans audio : ~0,08 $/s (0,10–0,12 $/s avec audio, 0,12 $/s en 1080p). Vérifié déc. 2026.',
+    sourceUrl: 'https://ai.google.dev/gemini-api/docs/pricing', verifiedAt: '2026-12-24',
   },
   {
     id: 'kling-eco', label: 'Kling AI (éco)', kind: 'video', unit: 'second',
-    unitPriceUsd: 0.05, notes: 'Clips 5–10 s, offre payante d\u2019entrée (indicatif).',
-    sourceUrl: 'https://klingai.com', verifiedAt: '2026-12-22',
+    unitPriceUsd: 0.084, notes: 'Kling API : 0,6 unité/s ≈ 0,084 $/s (1 unité = 0,14 $ ; ~1,2 unité/s en 1080p avec son). Vérifié déc. 2026.',
+    sourceUrl: 'https://app.klingai.com/global/dev/pricing', verifiedAt: '2026-12-24',
   },
   {
     id: 'runway-std', label: 'Runway (standard)', kind: 'video', unit: 'second',
-    unitPriceUsd: 0.10, notes: 'Crédits Runway convertis en $/s (indicatif).',
-    sourceUrl: 'https://runwayml.com/pricing', verifiedAt: '2026-12-22',
+    unitPriceUsd: 0.12, notes: 'Runway Gen-4.5 : 12 crédits/s, 1 crédit = 0,01 $ (Gen-4 Turbo : 0,05 $/s). Vérifié déc. 2026.',
+    sourceUrl: 'https://docs.dev.runwayml.com/guides/pricing', verifiedAt: '2026-12-24',
   },
   // --- Image (prix par image générée) ---
   {
@@ -53,8 +53,8 @@ export const USAGE_PROFILES: UsageProfile[] = [
   },
   {
     id: 'midjourney-basic', label: 'Midjourney (Basic)', kind: 'image', unit: 'image',
-    unitPriceUsd: 0.02, notes: 'Forfait 10 $/mois ≈ 200 images (indicatif).',
-    sourceUrl: 'https://www.midjourney.com', verifiedAt: '2026-12-22',
+    unitPriceUsd: 0.0125, notes: 'Basic 10 $/mois ≈ 800 images (20 % de moins en annuel). Vérifié déc. 2026.',
+    sourceUrl: 'https://www.midjourney.com/pricing', verifiedAt: '2026-12-24',
   },
   {
     id: 'ideogram-basic', label: 'Ideogram (Basic)', kind: 'image', unit: 'image',
@@ -64,8 +64,8 @@ export const USAGE_PROFILES: UsageProfile[] = [
   // --- Voix (prix par minute) ---
   {
     id: 'elevenlabs-starter', label: 'ElevenLabs (Starter)', kind: 'speech', unit: 'minute',
-    unitPriceUsd: 0.014, notes: '≈ 5 $/mois pour ~35 min (indicatif).',
-    sourceUrl: 'https://elevenlabs.io/pricing', verifiedAt: '2026-12-22',
+    unitPriceUsd: 0.20, notes: 'Starter 6 $/mois ≈ 30 min de crédits → ~0,20 $/min. Vérifié déc. 2026.',
+    sourceUrl: 'https://elevenlabs.io/pricing', verifiedAt: '2026-12-24',
   },
   {
     id: 'groq-whisper', label: 'Groq Whisper Turbo (transcription)', kind: 'speech', unit: 'minute',
