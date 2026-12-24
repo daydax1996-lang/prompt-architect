@@ -5,6 +5,8 @@ import { LANGS, type Lang } from '../i18n';
 import { testProvider, type AiData } from '../lib/api';
 import { formatDayMonthYear } from '../lib/dates';
 import { LEGAL_PROFILES } from '../lib/compliance';
+import { mergedUsageProfiles, markVerifiedToday, setPriceOverride, clearPriceOverride } from '../lib/mediaSettings';
+import { isPriceStale } from '../lib/media';
 import { SectionTitle } from '../components/ui';
 
 interface Props {
@@ -28,6 +30,8 @@ export function SettingsScreen({ data, onRefresh, refreshing }: Props) {
   const [testing, setTesting] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<Record<string, { ok: boolean; message?: string }>>({});
   const [refreshed, setRefreshed] = useState(false);
+  const [priceTick, setPriceTick] = useState(0);
+  const usageProfiles = React.useMemo(() => mergedUsageProfiles(), [priceTick]);
 
   useEffect(() => {
     fetch('/api/settings')
@@ -158,6 +162,57 @@ export function SettingsScreen({ data, onRefresh, refreshing }: Props) {
             {t('settings.provider.help', { env: providers.filter(p => !p.configured && p.env).map(p => p.env).join(', ') || 'GEMINI_API_KEY' })}
           </p>
         )}
+      </section>
+
+      {/* Media prices (editable) */}
+      <section className="panel p-5 sm:p-6 space-y-3">
+        <SectionTitle>{t('settings.mediaPrices')}</SectionTitle>
+        <p className="text-xs" style={{ color: 'var(--text-faint)' }}>{t('settings.mediaPricesHint')}</p>
+        <div className="overflow-x-auto">
+          <table className="table-base">
+            <thead>
+              <tr>
+                <th>{t('consulting.media.model')}</th>
+                <th className="text-right">$/unité</th>
+                <th>{t('settings.mediaPricesVerified')}</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {usageProfiles.map(p => {
+                const stale = isPriceStale(p.verifiedAt);
+                return (
+                  <tr key={p.id}>
+                    <td>
+                      <div className="text-sm font-medium">{p.label}</div>
+                      <div className="text-[11px] font-mono" style={{ color: 'var(--text-faint)' }}>{p.kind} · {p.unit}</div>
+                    </td>
+                    <td className="text-right">
+                      <input
+                        type="number" step="0.001" min={0}
+                        defaultValue={p.unitPriceUsd}
+                        onBlur={e => { const v = Number(e.target.value); if (isFinite(v) && v >= 0) { setPriceOverride(p.id, { unitPriceUsd: v }); setPriceTick(x => x + 1); } }}
+                        className="input-field py-1 text-xs text-right w-24"
+                        aria-label={`${p.label} price`}
+                      />
+                    </td>
+                    <td className="text-xs" style={{ color: stale ? 'var(--warn)' : 'var(--text-muted)' }}>
+                      {p.verifiedAt}{stale ? ' ⚠' : ''}
+                    </td>
+                    <td className="text-right whitespace-nowrap">
+                      <button onClick={() => { markVerifiedToday(p.id); setPriceTick(x => x + 1); }} className="btn-ghost" style={{ borderColor: 'var(--border-strong)' }}>
+                        {t('settings.mediaPricesReverified')}
+                      </button>
+                      <button onClick={() => { clearPriceOverride(p.id); setPriceTick(x => x + 1); }} className="btn-ghost" title={t('settings.mediaPricesReset')}>
+                        {t('settings.mediaPricesReset')}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       {/* Data */}

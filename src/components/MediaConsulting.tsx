@@ -4,9 +4,10 @@ import { useApp } from '../context';
 import { formatMoney } from '../lib/api';
 import { SectionTitle } from './ui';
 import {
-  USAGE_PROFILES, computeMediaCost, heroPlusVariantsCost, pilotCost, splitCosts, findUsageProfile,
+  computeMediaCost, heroPlusVariantsCost, pilotCost, splitCosts, findUsageProfile,
   resolveVariantPrice, isPriceStale, priceAgeDays, type UsageProfile,
 } from '../lib/media';
+import { mergedUsageProfiles } from '../lib/mediaSettings';
 import { detectNeed, type NeedKind } from '../lib/brief';
 import { buildDeliverables, buildProductionPack, DEFAULT_BUDGET_CAP_USD, DEFAULT_RETAKE_PCT, DEFAULT_RESERVE_PCT, type ProductionPackInput } from '../lib/pack';
 import { formatDayMonthYear } from '../lib/dates';
@@ -27,9 +28,6 @@ interface Props {
 }
 
 const FORMATS = ['9:16', '1:1', '16:9'];
-const VIDEO_MODELS: UsageProfile[] = USAGE_PROFILES.filter(p => p.kind === 'video');
-const IMAGE_MODEL = USAGE_PROFILES.find(p => p.kind === 'image');
-const EDITING = USAGE_PROFILES.find(p => p.kind === 'editing');
 
 /** "Budget bar" + media production planner. Pure local computations (dry-run, $0). */
 export function MediaConsulting({ task, redactionUsd, answers }: Props) {
@@ -60,21 +58,29 @@ export function MediaConsulting({ task, redactionUsd, answers }: Props) {
   const [retakePct, setRetakePct] = useState<number>(DEFAULT_RETAKE_PCT);
   const [reservePct, setReservePct] = useState<number>(DEFAULT_RESERVE_PCT);
   const [heroVariants, setHeroVariants] = useState<boolean>(false);
+  // Auto-enable voice-over when the task mentions a voice-over / narration.
+  const taskMentionsVoice = /\b(voix\s*off|voix-off|voice\s*over|narration|narrateur|doublage)\b/i.test(task);
   const [withVoice, setWithVoice] = useState<boolean>(false);
+  const [voiceTouched, setVoiceTouched] = useState<boolean>(false);
+  React.useEffect(() => {
+    if (!voiceTouched && taskMentionsVoice) setWithVoice(true);
+  }, [taskMentionsVoice, voiceTouched]);
   const [open, setOpen] = useState<boolean>(true);
 
-  const videoModel = findUsageProfile(videoModelId) ?? VIDEO_MODELS[0];
-  const imagePrice = IMAGE_MODEL?.unitPriceUsd ?? 0.004;
-  const voicePrice = USAGE_PROFILES.find(p => p.id === 'elevenlabs-starter')?.unitPriceUsd ?? 0.20;
-  const subtitlePrice = USAGE_PROFILES.find(p => p.id === 'groq-whisper')?.unitPriceUsd ?? 0.000667;
+  const profiles = useMemo(() => mergedUsageProfiles(), []);
+  const videoModels = useMemo(() => profiles.filter(p => p.kind === 'video'), [profiles]);
+  const videoModel = findUsageProfile(videoModelId) ?? videoModels[0] ?? profiles[0];
+  const imagePrice = profiles.find(p => p.kind === 'image')?.unitPriceUsd ?? 0.004;
+  const voicePrice = profiles.find(p => p.id === 'elevenlabs-starter')?.unitPriceUsd ?? 0.20;
+  const subtitlePrice = profiles.find(p => p.id === 'groq-whisper')?.unitPriceUsd ?? 0.000667;
   const { priceUsd: perSecondUsd } = resolveVariantPrice(videoModel, variantId);
 
   // When the video model changes, reset the variant + adapt retake to the model default.
   React.useEffect(() => {
-    const m = findUsageProfile(videoModelId);
+    const m = profiles.find(p => p.id === videoModelId);
     setVariantId(m?.variants?.[0]?.id ?? '');
     if (m?.defaultRetakePct !== undefined) setRetakePct(m.defaultRetakePct);
-  }, [videoModelId]);
+  }, [videoModelId, profiles]);
 
   // Voice minutes per video = duration of the video (voice-over covers the whole spot)
   const speechMinutesPerVideo = withVoice ? targetDuration / 60 : 0;
@@ -219,7 +225,7 @@ export function MediaConsulting({ task, redactionUsd, answers }: Props) {
             <label className="space-y-1 min-w-0 col-span-2">
               <span className="field-label">{t('consulting.media.model')}</span>
               <select value={videoModelId} onChange={e => setVideoModelId(e.target.value)} className="input-field py-2 text-sm">
-                {VIDEO_MODELS.map(p => <option key={p.id} value={p.id}>{p.label} — {p.unitPriceUsd.toFixed(2)} $/{p.unit}</option>)}
+                {videoModels.map(p => <option key={p.id} value={p.id}>{p.label} — {p.unitPriceUsd.toFixed(2)} $/{p.unit}</option>)}
               </select>
             </label>
             {videoModel.variants && videoModel.variants.length > 0 && (
@@ -235,7 +241,7 @@ export function MediaConsulting({ task, redactionUsd, answers }: Props) {
           {/* Options : voix off, sous-titres */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs" style={{ color: 'var(--text-muted)' }}>
             <label className="inline-flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={withVoice} onChange={e => setWithVoice(e.target.checked)} className="accent-[var(--accent)]" />
+              <input type="checkbox" checked={withVoice} onChange={e => { setVoiceTouched(true); setWithVoice(e.target.checked); }} className="accent-[var(--accent)]" />
               {t('consulting.media.voice', { price: voicePrice.toFixed(2) })}
             </label>
             {videoModel.minDurationSec ? (

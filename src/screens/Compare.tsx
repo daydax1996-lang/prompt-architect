@@ -11,7 +11,8 @@ import { SectionTitle } from '../components/ui';
 import { dimensioning } from './Advise';
 import { COMPLIANCE } from '../lib/compliance';
 import { ComplianceBadges } from '../components/ComplianceBadges';
-import { computeMediaCost, heroPlusVariantsCost } from '../lib/media';
+import { computeMediaCost, heroPlusVariantsCost, type MediaPlanCost } from '../lib/media';
+import { mergedUsageProfiles } from '../lib/mediaSettings';
 import { formatMoney } from '../lib/api';
 
 function ComplianceSection() {
@@ -418,29 +419,74 @@ export function CompareScreen({ data, onRefresh, refreshing }: Props) {
 }
 
 /**
- * Compare SCENARIOS (not just models): "Veo Fast 3 segments", "Kling éco",
- * "hero + variantes" — for a tight budget of N videos.
+ * Compare SCENARIOS (not just models) — driven by the Studio analysis
+ * (advice: budget, number of videos, duration, retake) and the media price
+ * variants (audio / resolution). No hard-coded prices anymore.
  */
 function ScenariosSection() {
-  const { t, currency, rates, locale } = useApp();
+  const { t, currency, rates, locale, advice } = useApp();
   const rate = rates[currency] ?? 1;
   const fmt = (usd: number) => formatMoney(usd, rate, currency, locale);
-  const videos = 3, segPerVideo = 2, segDur = 5, retake = 0.30, reserve = 0.10, cap = 50;
-  const base = { videos, segmentsPerVideo: segPerVideo, segmentDurationSec: segDur, retakePct: retake, reservePct: reserve, budgetCapUsd: cap, imagesPerVideo: 1, imagePriceUsd: 0.004 };
-  const rows = [
-    { name: `${t('consulting.scenarios.standard')} — Veo Fast`, p: computeMediaCost({ ...base, pricePerSecondUsd: 0.15 }) },
-    { name: `${t('consulting.scenarios.standard')} — Kling éco`, p: computeMediaCost({ ...base, pricePerSecondUsd: 0.05 }) },
-    { name: t('consulting.scenarios.hero'), p: heroPlusVariantsCost({ ...base, pricePerSecondUsd: 0.15 }, videos - 1) },
-  ];
+  const profiles = useMemo(() => mergedUsageProfiles(), []);
+  const videoModels = useMemo(() => profiles.filter(p => p.kind === 'video'), [profiles]);
+
+  const videos = advice?.mediaVideos ?? 3;
+  const segPerVideo = 2;
+  const segDur = advice?.mediaDurationSec ? Math.max(2, Math.round(advice.mediaDurationSec / 3)) : 5;
+  const retake = advice?.mediaRetakePct ?? 0.35;
+  const reserve = 0.10;
+  const cap = advice?.budgetCapUsd ?? 50;
+  const durationSec = advice?.mediaDurationSec ?? 20;
+  const voiceMinutes = (advice?.domains ?? []).includes('audio') ? durationSec / 60 : 0;
+
+  const rows: { name: string; sub: string; p: MediaPlanCost }[] = [];
+  for (const m of videoModels) {
+    const variants = m.variants && m.variants.length ? m.variants : [{ id: 'default', label: 'défaut', priceUsd: m.unitPriceUsd }];
+    for (const v of variants) {
+      rows.push({
+        name: `${m.label} — ${v.label}`,
+        sub: `${v.priceUsd.toFixed(3)} $/s · min ${m.minDurationSec ?? 0} s`,
+        p: computeMediaCost({
+          videos, segmentsPerVideo: segPerVideo, segmentDurationSec: segDur,
+          pricePerSecondUsd: v.priceUsd, retakePct: retake, reservePct: reserve, budgetCapUsd: cap,
+          minDurationSec: m.minDurationSec ?? 0, imagesPerVideo: 1, imagePriceUsd: 0.004,
+          speechPricePerMinuteUsd: voiceMinutes > 0 ? 0.20 : 0, speechMinutesPerVideo: voiceMinutes,
+          subtitlePricePerMinuteUsd: voiceMinutes > 0 ? 0.000667 : 0,
+        }),
+      });
+    }
+  }
+  // hero + variantes au tarif Veo 720p silencieux
+  const veo = videoModels.find(m => m.id === 'veo-fast');
+  if (veo) {
+    rows.push({
+      name: t('consulting.scenarios.hero'),
+      sub: `${(veo.variants?.[0]?.priceUsd ?? veo.unitPriceUsd).toFixed(3)} $/s · 1 hero généré + recoupe`,
+      p: heroPlusVariantsCost({
+        videos, segmentsPerVideo: segPerVideo, segmentDurationSec: segDur,
+        pricePerSecondUsd: veo.variants?.[0]?.priceUsd ?? veo.unitPriceUsd,
+        retakePct: retake, reservePct: reserve, budgetCapUsd: cap,
+        minDurationSec: veo.minDurationSec ?? 0, imagesPerVideo: 1, imagePriceUsd: 0.004,
+      }, videos - 1),
+    });
+  }
+  rows.sort((a, b) => a.p.mediaTotalUsd - b.p.mediaTotalUsd);
+
   return (
     <section className="panel p-5 space-y-3">
-      <SectionTitle>{t('consulting.scenarios.title')}</SectionTitle>
+      <SectionTitle aside={
+        <span className="text-xs" style={{ color: 'var(--text-faint)' }}>
+          {t('consulting.scenarios.basedOn', { n: videos, d: durationSec, cap: fmt(cap) })}
+        </span>
+      }>
+        {t('consulting.scenarios.title')}
+      </SectionTitle>
       <div className="overflow-x-auto">
         <table className="table-base">
           <thead>
             <tr>
               <th>{t('consulting.scenarios.title')}</th>
-              <th className="text-right">Production</th>
+              <th className="text-right">{t('consulting.cost.production')}</th>
               <th className="text-right">{t('consulting.media.videos')} ≤ {fmt(cap)}</th>
               <th className="text-right">Δ</th>
             </tr>
@@ -448,7 +494,10 @@ function ScenariosSection() {
           <tbody>
             {rows.map(r => (
               <tr key={r.name}>
-                <td className="text-sm">{r.name}</td>
+                <td>
+                  <div className="text-sm">{r.name}</div>
+                  <div className="text-[11px] font-mono" style={{ color: 'var(--text-faint)' }}>{r.sub}</div>
+                </td>
                 <td className="text-right font-mono text-xs font-semibold">{fmt(r.p.mediaTotalUsd)}</td>
                 <td className="text-right font-mono text-xs">{r.p.feasibleCount}</td>
                 <td className="text-right font-mono text-xs" style={{ color: r.p.budgetDeltaUsd >= 0 ? 'var(--ok)' : 'var(--danger)' }}>
@@ -459,6 +508,7 @@ function ScenariosSection() {
           </tbody>
         </table>
       </div>
+      <p className="text-[11px]" style={{ color: 'var(--text-faint)' }}>{t('consulting.scenarios.hint')}</p>
     </section>
   );
 }

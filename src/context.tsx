@@ -25,6 +25,11 @@ export interface AdviceState {
   recommendedModelName?: string;
   /** domains used for the analysis (app, music, image…) */
   domains?: string[];
+  /** media budget / plan carried to Compare */
+  budgetCapUsd?: number;
+  mediaVideos?: number;
+  mediaRetakePct?: number;
+  mediaDurationSec?: number;
   createdAt: number;
 }
 

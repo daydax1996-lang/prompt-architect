@@ -4,17 +4,28 @@ import { useApp } from '../context';
 import { TOOLS, type ToolCategory, type ToolPricing } from '../lib/catalog';
 import { PLATFORMS, type PlatformCategory } from '../lib/platforms';
 import { PlatformCard, PLATFORM_CATEGORIES } from '../components/PlatformCard';
+import { recommendPlatformsForTask } from '../lib/roadmap';
+import { detectNeed } from '../lib/brief';
 
 type PricingFilter = 'all' | ToolPricing;
 type CategoryFilter = 'all' | ToolCategory;
 
 export function ToolsScreen() {
-  const { t } = useApp();
+  const { t, advice } = useApp();
   const [view, setView] = useState<'tools' | 'platforms'>('tools');
   const [query, setQuery] = useState('');
   const [pricing, setPricing] = useState<PricingFilter>('all');
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [platformCat, setPlatformCat] = useState<'all' | PlatformCategory>('all');
+  const [recommendedOnly, setRecommendedOnly] = useState(false);
+
+  // Soft link with the Studio analysis: when a task exists, recommend platforms for it.
+  const needKind = advice?.task ? detectNeed(advice.task).kind : null;
+  const recommended = useMemo(
+    () => (advice?.task ? recommendPlatformsForTask(advice.task, advice.profile ?? 'economique') : []),
+    [advice?.task, advice?.profile],
+  );
+  const recommendedIds = useMemo(() => new Set(recommended.map(r => r.platform.id)), [recommended]);
 
   const categories: CategoryFilter[] = ['all', 'text', 'image', 'video', 'music', 'code', 'research', 'productivity'];
 
@@ -38,13 +49,35 @@ export function ToolsScreen() {
     const q = query.trim().toLowerCase();
     return PLATFORMS.filter(p => {
       if (platformCat !== 'all' && p.category !== platformCat) return false;
+      if (recommendedOnly && recommendedIds.size > 0 && !recommendedIds.has(p.id)) return false;
       if (q && !`${p.name} ${p.summary} ${p.pricing}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [query, platformCat]);
+  }, [query, platformCat, recommendedOnly, recommendedIds]);
 
   return (
     <div className="space-y-5">
+      {/* Task link: recommend tools for the current Studio need */}
+      {advice?.task && recommended.length > 0 && (
+        <div className="panel p-4 flex flex-col sm:flex-row sm:items-center gap-3 justify-between" style={{ borderLeft: '3px solid var(--accent)' }}>
+          <div className="text-sm min-w-0">
+            <div className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
+              {t('tools.forNeed', { need: needKind ?? '—' })}
+            </div>
+            <div className="truncate" style={{ color: 'var(--text-muted)' }}>« {advice.task} »</div>
+            <div className="flex flex-wrap gap-1 mt-1.5">
+              {recommended.slice(0, 6).map(r => <span key={r.platform.id} className="chip chip-accent">{r.platform.name}</span>)}
+            </div>
+          </div>
+          <button
+            onClick={() => { setView('platforms'); setRecommendedOnly(true); }}
+            className="btn-primary px-3 py-1.5 text-xs shrink-0"
+          >
+            {t('tools.showRecommended')}
+          </button>
+        </div>
+      )}
+
       {/* View switch */}
       <div className="inline-flex gap-1 p-1" style={{ background: 'var(--bg-sunken)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)' }}>
         {(['tools', 'platforms'] as const).map(v => (
@@ -94,6 +127,21 @@ export function ToolsScreen() {
                   {c === 'all' ? t('tools.category.all') : t(`platforms.cat.${c}`)}
                 </button>
               ))}
+              {recommendedIds.size > 0 && (
+                <button
+                  onClick={() => setRecommendedOnly(v => !v)}
+                  aria-pressed={recommendedOnly}
+                  className="px-2.5 py-1.5 text-[11px] font-semibold"
+                  style={{
+                    borderRadius: 'var(--radius-sm)',
+                    border: `1px solid ${recommendedOnly ? 'var(--accent)' : 'var(--border-strong)'}`,
+                    background: recommendedOnly ? 'var(--accent)' : 'transparent',
+                    color: recommendedOnly ? '#fff' : 'var(--text-muted)',
+                  }}
+                >
+                  {t('tools.recommendedOnly')}
+                </button>
+              )}
             </div>
           </div>
           {platformList.length === 0 ? (
