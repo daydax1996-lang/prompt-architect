@@ -4,6 +4,7 @@ import { useApp, CURRENCIES } from '../context';
 import { LANGS, type Lang } from '../i18n';
 import { testProvider, type AiData } from '../lib/api';
 import { formatDayMonthYear } from '../lib/dates';
+import { LEGAL_PROFILES } from '../lib/compliance';
 import { SectionTitle } from '../components/ui';
 
 interface Props {
@@ -22,7 +23,7 @@ interface ProviderStatus {
 }
 
 export function SettingsScreen({ data, onRefresh, refreshing }: Props) {
-  const { t, lang, setLang, theme, setTheme, currency, setCurrency, ratesUpdatedAt, locale } = useApp();
+  const { t, lang, setLang, theme, setTheme, currency, setCurrency, legalProfile, setLegalProfile, ratesUpdatedAt, locale } = useApp();
   const [providers, setProviders] = useState<ProviderStatus[]>([]);
   const [testing, setTesting] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<Record<string, { ok: boolean; message?: string }>>({});
@@ -97,6 +98,17 @@ export function SettingsScreen({ data, onRefresh, refreshing }: Props) {
               {CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.code} — {c.label}</option>)}
             </select>
           </div>
+        </div>
+        <div className="space-y-1.5 max-w-sm">
+          <span className="field-label">{t('settings.legalProfile')}</span>
+          <select
+            value={legalProfile}
+            onChange={e => setLegalProfile(e.target.value as 'eu' | 'qc' | 'us')}
+            className="input-field py-2 text-sm"
+            aria-label={t('settings.legalProfile')}
+          >
+            {LEGAL_PROFILES.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+          </select>
         </div>
         <p className="text-xs" style={{ color: 'var(--text-faint)' }}>{t('settings.rates', { date: ratesLabel })}</p>
       </section>

@@ -48,7 +48,7 @@ const RULES: DomainRule[] = [
   {
     domain: 'video',
     weight: 5,
-    patterns: [/\b(vid[ée]o|clip|film|montage|animation|court-m[ée]trage|reel|reels|tiktok|motion)\b/],
+    patterns: [/\b(vid[ée]o|vid[ée]os|clip|film|montage|animation|court-m[ée]trage|reel|reels|tiktok|motion|pub|publicitaire|publicit[ée]|spot|storyboard)\b/],
   },
   {
     domain: 'audio',

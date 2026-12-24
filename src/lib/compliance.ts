@@ -10,6 +10,35 @@
 
 export type Region = 'EU' | 'US' | 'CH' | 'UK' | 'CA' | 'APAC' | 'GLOBAL';
 
+/** Legal profiles the user can pick (EU/RGPD by default; Québec/Loi 25 available). */
+export type LegalProfile = 'eu' | 'qc' | 'us';
+
+export const LEGAL_PROFILES: { id: LegalProfile; label: string }[] = [
+  { id: 'eu', label: 'UE — RGPD' },
+  { id: 'qc', label: 'Canada / Québec — Loi 25 (QC) + LPRPDE' },
+  { id: 'us', label: 'États-Unis' },
+];
+
+/**
+ * Residency tone: never show "Hors UE" as GREEN for a Québec user — show
+ * neutral/informative instead (the data may not be in Québec).
+ */
+export function residencyBadge(providerId: string, profile: LegalProfile): { label: string; tone: 'good' | 'warn' | 'neutral'; title: string } {
+  const c = complianceFor(providerId);
+  const eu = !!c?.dataResidencyEU;
+  if (profile === 'qc') {
+    return {
+      label: 'Résidence Québec ?',
+      tone: 'warn',
+      title: 'Aucune garantie de résidence des données au Québec pour ce fournisseur — à vérifier (Loi 25).',
+    };
+  }
+  if (profile === 'us') {
+    return { label: 'Résidence US', tone: eu ? 'good' : 'warn', title: 'Vérifier la région de traitement.' };
+  }
+  return { label: eu ? 'Résidence UE' : 'Hors UE', tone: eu ? 'good' : 'warn', title: eu ? 'Option de résidence UE disponible selon le palier.' : 'Pas de résidence UE publiée.' };
+}
+
 export interface ProviderCompliance {
   /** short id matching server providers ids where possible */
   id: string;
@@ -186,6 +215,10 @@ export function legalWarnings(task: string, modelId?: string): string[] {
   }
   if (/\b(marque|logo|brevet|plagiat|publicit[ée])\b/.test(s)) {
     out.push('Vérifiez la propriété intellectuelle et le droit de la publicité (allégations, mentions).');
+  }
+  if (/\b(vid[ée]o|pub|publicit[ée]|photo|image|visuel|affiche|contenu|g[ée]n[ée]r)\b/.test(s)) {
+    out.push('Droits à l\u2019image & CGU commerciales : vérifiez que le fournisseur autorise l\u2019usage commercial des sorties IA et n\u2019utilise pas vos données pour s\u2019entraîner (palier payant recommandé).');
+    out.push('Si des personnes apparaissent : consentement image requis (personnage généré = préciser qu\u2019il est fictif ; personne réelle = autorisation écrite).');
   }
   if (modelId) {
     const c = complianceFor(providerKeyOf(modelId));

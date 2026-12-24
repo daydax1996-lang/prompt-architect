@@ -1,6 +1,7 @@
 import React from 'react';
 import { ShieldCheck, ShieldAlert, ShieldQuestion } from 'lucide-react';
-import { complianceBadges, type ComplianceTone } from '../lib/compliance';
+import { complianceBadges, residencyBadge, providerKeyOf, type ComplianceTone } from '../lib/compliance';
+import { useApp } from '../context';
 
 const COLORS: Record<ComplianceTone, { fg: string; bg: string; border: string; icon: React.ComponentType<{ className?: string }> }> = {
   good: { fg: 'var(--ok)', bg: 'transparent', border: 'var(--ok)', icon: ShieldCheck },
@@ -11,7 +12,12 @@ const COLORS: Record<ComplianceTone, { fg: string; bg: string; border: string; i
 
 /** Coloured compliance badges (RGPD / résidence UE / entraînement / AI Act) for a model id. */
 export function ComplianceBadges({ modelId, compact = false }: { modelId: string; compact?: boolean }) {
-  const badges = complianceBadges(modelId);
+  const { legalProfile } = useApp();
+  // Replace the generic residency badge with the one matching the legal profile
+  // (a Québec user must never see "Hors UE" as a green or misleading badge).
+  const base = complianceBadges(modelId).filter(b => !/Résidence|Hors UE/i.test(b.label));
+  const res = residencyBadge(providerKeyOf(modelId), legalProfile);
+  const badges = [{ label: res.label, tone: res.tone, title: res.title }, ...base];
   return (
     <div className="flex flex-wrap gap-1">
       {badges.map(b => {

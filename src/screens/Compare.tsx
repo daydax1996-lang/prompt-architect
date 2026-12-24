@@ -11,6 +11,8 @@ import { SectionTitle } from '../components/ui';
 import { dimensioning } from './Advise';
 import { COMPLIANCE } from '../lib/compliance';
 import { ComplianceBadges } from '../components/ComplianceBadges';
+import { computeMediaCost, heroPlusVariantsCost } from '../lib/media';
+import { formatMoney } from '../lib/api';
 
 function ComplianceSection() {
   const { t } = useApp();
@@ -406,9 +408,58 @@ export function CompareScreen({ data, onRefresh, refreshing }: Props) {
         </section>
       )}
 
+      {/* Production scenarios (not just models) */}
+      <ScenariosSection />
+
       {/* Compliance by provider */}
       <ComplianceSection />
     </div>
+  );
+}
+
+/**
+ * Compare SCENARIOS (not just models): "Veo Fast 3 segments", "Kling éco",
+ * "hero + variantes" — for a tight budget of N videos.
+ */
+function ScenariosSection() {
+  const { t, currency, rates, locale } = useApp();
+  const rate = rates[currency] ?? 1;
+  const fmt = (usd: number) => formatMoney(usd, rate, currency, locale);
+  const videos = 3, segPerVideo = 2, segDur = 5, retake = 0.30, reserve = 0.10, cap = 50;
+  const base = { videos, segmentsPerVideo: segPerVideo, segmentDurationSec: segDur, retakePct: retake, reservePct: reserve, budgetCapUsd: cap, imagesPerVideo: 1, imagePriceUsd: 0.004 };
+  const rows = [
+    { name: `${t('consulting.scenarios.standard')} — Veo Fast`, p: computeMediaCost({ ...base, pricePerSecondUsd: 0.15 }) },
+    { name: `${t('consulting.scenarios.standard')} — Kling éco`, p: computeMediaCost({ ...base, pricePerSecondUsd: 0.05 }) },
+    { name: t('consulting.scenarios.hero'), p: heroPlusVariantsCost({ ...base, pricePerSecondUsd: 0.15 }, videos - 1) },
+  ];
+  return (
+    <section className="panel p-5 space-y-3">
+      <SectionTitle>{t('consulting.scenarios.title')}</SectionTitle>
+      <div className="overflow-x-auto">
+        <table className="table-base">
+          <thead>
+            <tr>
+              <th>{t('consulting.scenarios.title')}</th>
+              <th className="text-right">Production</th>
+              <th className="text-right">{t('consulting.media.videos')} ≤ {fmt(cap)}</th>
+              <th className="text-right">Δ</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.name}>
+                <td className="text-sm">{r.name}</td>
+                <td className="text-right font-mono text-xs font-semibold">{fmt(r.p.mediaTotalUsd)}</td>
+                <td className="text-right font-mono text-xs">{r.p.feasibleCount}</td>
+                <td className="text-right font-mono text-xs" style={{ color: r.p.budgetDeltaUsd >= 0 ? 'var(--ok)' : 'var(--danger)' }}>
+                  {r.p.budgetDeltaUsd >= 0 ? `+${fmt(r.p.budgetDeltaUsd)}` : `-${fmt(r.p.shortfallUsd)}`}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 

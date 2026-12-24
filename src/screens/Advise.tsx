@@ -2,7 +2,8 @@ import React, { useRef, useState } from 'react';
 import { Copy, Check, Sparkles, Loader2, ArrowRight, TriangleAlert, BarChart3, Gauge, Layers, Image as ImageIcon, Mic, Square, Upload } from 'lucide-react';
 import { useApp, type AdviceState, type Profile } from '../context';
 import { generateText, generateImage, transcribeAudio, toWavBase64, formatMoney, type ApiModel, type AiData } from '../lib/api';
-import { recommendModels, systemInstructionForAdvisor } from '../lib/recommend';
+import { recommendModels, pickRedactionModel, systemInstructionForAdvisor } from '../lib/recommend';
+import { buildFinalPrompt, DEFAULT_BUDGET_CAP_USD, type ProductionPackInput } from '../lib/pack';
 import { estimateTokensFromText } from '../lib/costs';
 import { recommendPlatformsForTask } from '../lib/roadmap';
 import { buildPlan, platformMonthlyLabel } from '../lib/projectplan';
@@ -11,6 +12,8 @@ import { buildMockupPrompt } from '../lib/preview';
 import { DomainSelect } from '../components/DomainSelect';
 import { legalWarnings } from '../lib/compliance';
 import { generateClarifyQuestions, enrichTaskWithAnswers, type ClarifyQuestion } from '../lib/clarify';
+import { detectNeed, PRECISIONS, missingCritical, type NeedKind } from '../lib/brief';
+import { MediaConsulting } from '../components/MediaConsulting';
 import { Badge, SectionTitle } from '../components/ui';
 import { PlatformCard } from '../components/PlatformCard';
 import { ComplianceBadges } from '../components/ComplianceBadges';
@@ -39,7 +42,7 @@ const NAIVE_OVERHEAD_FACTOR = 2.4;
 const NAIVE_OUTPUT_FACTOR = 2.6;
 
 export function AdviseScreen({ data, initialTask, onTaskConsumed, onAnalyze }: Props) {
-  const { t, locale, currency, rates, advice, setAdvice } = useApp();
+  const { t, lang, locale, currency, rates, advice, setAdvice } = useApp();
   const [task, setTask] = useState(initialTask || advice?.task || '');
   const [profile, setProfile] = useState<Profile>(advice?.profile || 'economique');
   const [running, setRunning] = useState(false);
@@ -57,6 +60,10 @@ export function AdviseScreen({ data, initialTask, onTaskConsumed, onAnalyze }: P
   const [clarifyQuestions, setClarifyQuestions] = useState<ClarifyQuestion[] | null>(null);
   const [clarifyAnswers, setClarifyAnswers] = useState<Record<string, string>>({});
   const [clarifyBusy, setClarifyBusy] = useState(false);
+
+  // Mandatory precisions (chips by need type) — feed the media plan + final prompt
+  const [precisionAnswers, setPrecisionAnswers] = useState<Record<string, string>>({});
+  const needKind: NeedKind = task.trim() ? detectNeed(task).kind : 'text';
 
   // Type de besoin (multi-select) + pré-sélection auto depuis la tâche saisie
   const [domains, setDomains] = useState<Domain[]>([]);
@@ -135,9 +142,13 @@ export function AdviseScreen({ data, initialTask, onTaskConsumed, onAnalyze }: P
       const overheadTokens = OVERHEAD_PROMPT;
       const outputTokens = Math.max(150, Math.round(taskTokens * 1.4));
       const tokensIn = Math.max(200, taskTokens + overheadTokens);
+      // Rédaction = economical by default (DeepSeek / Gemini Flash-Lite); premium only with "qualite" + budget.
+      const budgetCap = Number(precisionAnswers['budget']?.replace(/[^0-9.]/g, '')) || DEFAULT_BUDGET_CAP_USD;
+      const redaction = pickRedactionModel(data.models, profile, budgetCap);
       const recs = recommendModels(data.models, profile, tokensIn, outputTokens);
       if (!recs.length) throw new Error(t('compare.noData'));
       const rec = recs[0];
+      const chosen = redaction ? { model: redaction.model, costPerTaskUsd: tokensIn / 1e6 * redaction.model.pricing.inputPerM + outputTokens / 1e6 * redaction.model.pricing.outputPerM, reason: redaction.reason, alternatives: recs[0].alternatives } : rec;
 
       // Effective domains: user's explicit choice, else auto-detected from the task.
       const domainsToUse: Domain[] = domains.length ? domains : pickDomains(taskText);
@@ -152,8 +163,8 @@ export function AdviseScreen({ data, initialTask, onTaskConsumed, onAnalyze }: P
         outputTokens,
         naiveTokensIn: Math.round(taskTokens * NAIVE_OVERHEAD_FACTOR + overheadTokens),
         naiveTokensOut: Math.round(outputTokens * NAIVE_OUTPUT_FACTOR),
-        recommendedModelId: rec.model.id,
-        recommendedModelName: rec.model.name,
+        recommendedModelId: chosen.model.id,
+        recommendedModelName: chosen.model.name,
         createdAt: Date.now(),
       };
       setAdvice(nextAdvice);
@@ -165,11 +176,28 @@ export function AdviseScreen({ data, initialTask, onTaskConsumed, onAnalyze }: P
       };
       let prompt = `Tâche : ${taskText}\n\nRéponds de façon structurée et concise (Markdown).`;
 
+      // Media request: structured final prompt (context, storyboard, rendering constraints, guardrails, missing vars).
+      const mediaKind = detectNeed(taskText).kind;
+      if (mediaKind === 'video' || mediaKind === 'image' || mediaKind === 'audio' || mediaKind === 'mixte') {
+        const packInput: ProductionPackInput = {
+          brand: precisionAnswers['marque'] || 'Bio',
+          product: precisionAnswers['produit'] || '{produit}',
+          setting: precisionAnswers['decors'] || '{decors}',
+          human: precisionAnswers['humain'] !== 'non',
+          dialogue: precisionAnswers['dialogue'] || 'aucun dialogue',
+          format: precisionAnswers['format'] || '9:16',
+          language: precisionAnswers['langue'] || 'français',
+          count: Number(precisionAnswers['nb_videos']) || 3,
+          durationSec: Number(precisionAnswers['duree']) || 20,
+        };
+        prompt = buildFinalPrompt(packInput, missingCritical(mediaKind, precisionAnswers));
+      }
+
       try {
         const llm = await generateText({
           prompt: `Tâche : ${taskText}\nProfil : ${profile}\nType de besoin : ${domainsToUse.map(d => DOMAIN_LABELS[d]).join(', ')}\nLangue : ${locale}\nModèle cible : ${rec.model.name} (${rec.model.id})`,
           systemInstruction: systemInstructionForAdvisor(profile),
-          model: rec.model.id,
+          model: chosen.model.id,
         });
         const parsed = parseJsonObject(llm.text);
         if (parsed?.prompt) {
@@ -187,7 +215,7 @@ export function AdviseScreen({ data, initialTask, onTaskConsumed, onAnalyze }: P
         }
       }
 
-      setResult({ model: rec.model, costUsd: rec.costPerTaskUsd, reason: rec.reason, alternatives: rec.alternatives, strategy, prompt });
+      setResult({ model: chosen.model, costUsd: chosen.costPerTaskUsd, reason: chosen.reason, alternatives: chosen.alternatives, strategy, prompt });
     } catch (e: any) {
       setError(e?.message || t('advise.error.generic'));
     } finally {
@@ -483,6 +511,39 @@ export function AdviseScreen({ data, initialTask, onTaskConsumed, onAnalyze }: P
               {t('advise.dimension.delta', { k: dim.ratio.toFixed(1), model: result.model.name })}
             </p>
           </section>
+
+          {/* Mandatory precisions (chips) — shown only if critical answers are missing */}
+          {(() => {
+            const missing = missingCritical(needKind, precisionAnswers);
+            if (!missing.length) return null;
+            const qs = PRECISIONS[needKind] ?? [];
+            return (
+              <section className="panel p-4 sm:p-5 space-y-3" style={{ borderLeft: '3px solid var(--warn)' }}>
+                <SectionTitle>{t('consulting.precision.title')}</SectionTitle>
+                <div className="text-sm" style={{ color: 'var(--warn)' }}>
+                  {t('consulting.precision.missing')} : {missing.map(k => k.replace(/_/g, ' ')).join(', ')}
+                </div>
+                <p className="text-xs" style={{ color: 'var(--text-faint)' }}>{t('consulting.precision.missingHint')} {t('consulting.precision.optional')}</p>
+                <div className="space-y-2">
+                  {qs.filter(q => missing.includes(q.id)).map(q => (
+                    <div key={q.id} className="flex flex-col sm:flex-row sm:items-center gap-2">
+                      <span className="text-xs flex-1" style={{ color: 'var(--text-muted)' }}>{lang === 'en' ? q.labelEn : q.labelFr}</span>
+                      <input
+                        value={precisionAnswers[q.id] || ''}
+                        onChange={e => setPrecisionAnswers(prev => ({ ...prev, [q.id]: e.target.value }))}
+                        placeholder={q.id === 'budget' ? '50 $' : '…'}
+                        className="input-field py-1.5 text-sm sm:w-56"
+                        aria-label={lang === 'en' ? q.labelEn : q.labelFr}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            );
+          })()}
+
+          {/* Media production planner: budget bar + separated costs (rédaction vs production) */}
+          <MediaConsulting task={advice?.task || task} redactionUsd={dim.optimal.costUsd} answers={precisionAnswers} />
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Left: recommendation */}

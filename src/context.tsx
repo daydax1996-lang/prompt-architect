@@ -37,6 +37,9 @@ export interface AppContextValue {
   resolvedTheme: 'light' | 'dark';
   currency: string;
   setCurrency: (c: string) => void;
+  /** legal profile: eu (RGPD), qc (Loi 25 / Canada) or us */
+  legalProfile: 'eu' | 'qc' | 'us';
+  setLegalProfile: (p: 'eu' | 'qc' | 'us') => void;
   rates: Record<string, number>;
   ratesUpdatedAt: string;
   locale: string;
@@ -74,6 +77,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const saved = localStorage.getItem('app_currency');
     return saved && ['EUR', 'USD', 'XAF', 'XOF', 'CHF'].includes(saved) ? saved : 'EUR';
   });
+  const [legalProfile, setLegalProfileState] = useState<'eu' | 'qc' | 'us'>(() => {
+    const saved = localStorage.getItem('app_legal_profile');
+    return saved === 'qc' || saved === 'us' ? saved : 'eu';
+  });
   const [rates, setRates] = useState<Record<string, number>>(FALLBACK_RATES);
   const [ratesUpdatedAt, setRatesUpdatedAt] = useState('');
   const [advice, setAdvice] = useState<AdviceState | null>(null);
@@ -103,6 +110,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem('app_currency', currency);
   }, [currency]);
 
+  useEffect(() => {
+    localStorage.setItem('app_legal_profile', legalProfile);
+  }, [legalProfile]);
+
   // Fetch exchange rates (server caches daily)
   useEffect(() => {
     let cancelled = false;
@@ -120,6 +131,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const setLang = useCallback((l: Lang) => setLangState(l), []);
   const setTheme = useCallback((mode: ThemeMode) => setThemeState(mode), []);
   const setCurrency = useCallback((c: string) => setCurrencyState(c), []);
+  const setLegalProfile = useCallback((p: 'eu' | 'qc' | 'us') => setLegalProfileState(p), []);
   const t = useCallback(
     (key: string, vars?: Record<string, string | number>) => getTranslation(lang, key, vars),
     [lang],
@@ -129,10 +141,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AppContextValue>(() => ({
     lang, setLang, t,
     theme, setTheme, resolvedTheme,
-    currency, setCurrency, rates, ratesUpdatedAt,
+    currency, setCurrency, legalProfile, setLegalProfile, rates, ratesUpdatedAt,
     locale: LOCALE_BY_LANG[lang],
     advice, setAdvice,
-  }), [lang, setLang, t, theme, setTheme, resolvedTheme, currency, setCurrency, rates, ratesUpdatedAt, advice]);
+  }), [lang, setLang, t, theme, setTheme, resolvedTheme, currency, setCurrency, legalProfile, setLegalProfile, rates, ratesUpdatedAt, advice]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
