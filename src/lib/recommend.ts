@@ -78,6 +78,31 @@ export function recommendModels(models: ApiModel[], profile: Profile, tokensIn: 
   }];
 }
 
+/**
+ * Rédaction recommendation (writing the prompt/storyboard): economical by
+ * default — DeepSeek V4.1 Flash or Gemini 3.1 Flash-Lite. A premium model is
+ * only suggested when the user picked "qualite" AND the budget allows it.
+ */
+export function pickRedactionModel(models: ApiModel[], profile: Profile, budgetCapUsd: number): { model: ApiModel; premium: boolean; reason: string } | null {
+  const usable = models.filter(m => m.pricing.inputPerM > 0 && m.pricing.outputPerM > 0);
+  if (!usable.length) return null;
+  const isPremium = (m: ApiModel) => (m.pricing.inputPerM >= 1) || (m.costPerTaskUsd ?? 0) >= 1;
+  const allowPremium = profile === 'qualite' && budgetCapUsd >= 1;
+  const pool = allowPremium ? usable : usable.filter(m => !isPremium(m));
+  // Prefer the known economical redaction models first.
+  const preferred = ['gemini-3.1-flash-lite', 'deepseek-flash', 'deepseek-v4.1-flash'];
+  const found = preferred.map(p => pool.find(m => m.id === p)).find(Boolean);
+  const pick = found ?? pool.sort((a, b) => (a.pricing.inputPerM + a.pricing.outputPerM) - (b.pricing.inputPerM + b.pricing.outputPerM))[0];
+  const premium = isPremium(pick);
+  return {
+    model: pick,
+    premium,
+    reason: premium
+      ? `Profil Qualité + budget suffisant : ${pick.name} pour une rédaction plus soignée.`
+      : `${pick.name} : rédaction économe par défaut (les modèles premium ne sont proposés qu\u2019en profil Qualité et si le budget le permet).`,
+  };
+}
+
 function buildReason(m: ApiModel, profile: Profile): string {
   const q = m.quality?.aaIndex;
   const cost = `≈ ${(m.pricing.inputPerM).toFixed(2)} $/M entrée et ${(m.pricing.outputPerM).toFixed(2)} $/M sortie`;

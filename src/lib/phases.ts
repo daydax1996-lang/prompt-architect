@@ -90,10 +90,10 @@ const DOMAIN_PHASES: Record<Domain, { label: string; description: string; comple
     { label: 'Export final', description: 'Formats et livraison.', complexity: 'simple' },
   ],
   video: [
-    { label: 'Scénario & storyboard', description: 'Écrire l\u2019idée, les plans.', complexity: 'simple' },
-    { label: 'Génération des plans', description: 'Texte → vidéo (Runway, Kling…).', complexity: 'moyenne' },
-    { label: 'Montage & voix off', description: 'Assembler, ajouter le son.', complexity: 'elevee' },
-    { label: 'Sous-titres & publication', description: 'Exporter et diffuser.', complexity: 'simple' },
+    { label: 'Rédaction : brief, storyboard & prompts', description: 'Le LLM écrit les plans et les prompts (il ne génère PAS la vidéo).', complexity: 'simple' },
+    { label: 'Image de référence (produit)', description: 'Modèle image : une image nette du produit (image-first).', complexity: 'moyenne' },
+    { label: 'Génération des segments vidéo', description: 'Modèle vidéo : image → vidéo (Veo, Kling, Runway…).', complexity: 'elevee' },
+    { label: 'Assemblage & sous-titres (ffmpeg)', description: 'Montage local gratuit (ffmpeg) + sous-titres, puis export.', complexity: 'simple' },
   ],
   text: [
     { label: 'Cadrage du sujet & ton', description: 'Public, objectif, longueur.', complexity: 'simple' },
@@ -117,18 +117,48 @@ export function phasesForDomain(domain: Domain): PhaseSpec[] {
   }));
 }
 
-/** Phases for multiple domains: concatenate unique steps in order. */
+/** Phases for multiple domains: concatenate unique steps in order (deduplicated). */
 export function phasesForDomains(domains: Domain[]): PhaseSpec[] {
   const seen = new Set<string>();
   const out: PhaseSpec[] = [];
   for (const d of domains.length ? domains : ['app' as Domain]) {
     for (const p of phasesForDomain(d)) {
-      if (seen.has(p.label)) continue;
-      seen.add(p.label);
+      const key = p.label.toLowerCase().trim();
+      if (seen.has(key)) continue;
+      seen.add(key);
       out.push({ ...p, order: out.length + 1 });
     }
   }
   return out;
+}
+
+/**
+ * Kind (UsageKind) of each phase for a given domain: the LLM writes text only,
+ * video generation points to a VIDEO model, montage to editing (ffmpeg, 0 $).
+ */
+export function phaseUsageKind(phaseId: string, domain: Domain): 'text' | 'image' | 'video' | 'speech' | 'editing' {
+  // phase ids look like "video-2" (index) → resolve the real label from the spec.
+  const impl = implDomain(domain);
+  const spec = impl?.phases[parseInt(phaseId.split('-').pop() || '0', 10)];
+  const id = (spec?.label || phaseId).toLowerCase();
+  if (id.includes('sous-titre') || id.includes('montage') || id.includes('assemblage')) return 'editing';
+  if (id.includes('segment') || id.includes('instrumental') || (id.includes('chanson') && domain === 'music')) return 'video';
+  if (id.includes('pochette') || id.includes('image') || id.includes('reference') || id.includes('référence')) return 'image';
+  if (id.includes('voix') || id.includes('transcription')) return 'speech';
+  return 'text';
+}
+
+/** The 4 media deliverables: 1 hero image first, then image → video segments, then free ffmpeg assembly. */
+function implDomain(d: Domain): { phases: { label: string }[] } | null {
+  if (d === 'video') {
+    return { phases: [
+      { label: 'Rédaction : brief, storyboard & prompts (LLM)' },
+      { label: 'Image de référence produit (modèle image)' },
+      { label: 'Génération des segments vidéo (modèle vidéo)' },
+      { label: 'Assemblage, sous-titres (ffmpeg) & export' },
+    ] };
+  }
+  return null;
 }
 
 /** Profile → which base model tier we aim for at each complexity level. */

@@ -32,10 +32,10 @@ const DOMAIN_STEPS: Record<Domain, DomainStep[]> = {
     { label: 'Exporter aux bons formats', intents: ['productivity'] },
   ],
   video: [
-    { label: 'Scénario et storyboard', intents: ['text'] },
-    { label: 'Générer les plans', intents: ['video'] },
-    { label: 'Montage et voix off', intents: ['video', 'audio'] },
-    { label: 'Sous-titres et export', intents: ['productivity'] },
+    { label: 'Rédaction : brief, storyboard & prompts (LLM)', intents: ['text'] },
+    { label: 'Image de référence produit (modèle image)', intents: ['image'] },
+    { label: 'Génération des segments vidéo (modèle vidéo)', intents: ['video'] },
+    { label: 'Assemblage, sous-titres (ffmpeg) & export', intents: ['video'] },
   ],
   text: [
     { label: 'Cadrer le sujet, le ton et le format', intents: ['text'] },
