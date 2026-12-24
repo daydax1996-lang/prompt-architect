@@ -257,8 +257,13 @@ function makeDeepSeek(): AIProvider {
 // Registry
 // ---------------------------------------------------------------------------
 
+/** DeepSeek is OPTIONAL: Gemini + Groq cover the whole app. Kept behind a flag. */
+export function isDeepSeekEnabled(): boolean {
+  return process.env.DEEPSEEK_ENABLED === 'true';
+}
+
 export function getProviders(): AIProvider[] {
-  return [makeGemini(), makeGroq(), makeDeepSeek()];
+  return isDeepSeekEnabled() ? [makeGemini(), makeGroq(), makeDeepSeek()] : [makeGemini(), makeGroq()];
 }
 
 export function getProvider(id: string): AIProvider | undefined {

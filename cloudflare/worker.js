@@ -150,12 +150,13 @@ async function handleApi(request, env, pathname) {
   }
 
   if (pathname === '/api/settings' && method === 'GET') {
+    const deepseek = String(env.DEEPSEEK_ENABLED) === 'true';
     return json({
       settings: { currency: 'EUR', language: 'fr', theme: 'dark', providers: {} },
       providers: [
         { id: 'gemini', label: 'Google Gemini', capabilities: { text: true, transcribe: true, image: true }, configured: !!env.GEMINI_API_KEY },
         { id: 'groq', label: 'Groq (Whisper)', capabilities: { text: false, transcribe: true, image: false }, configured: !!env.GROQ_API_KEY },
-        { id: 'deepseek', label: 'DeepSeek', capabilities: { text: true, transcribe: false, image: false }, configured: !!env.DEEPSEEK_API_KEY },
+        ...(deepseek ? [{ id: 'deepseek', label: 'DeepSeek', capabilities: { text: true, transcribe: false, image: false }, configured: !!env.DEEPSEEK_API_KEY }] : []),
       ],
       models: { text: DEFAULT_TEXT_MODEL, transcribe: DEFAULT_TRANSCRIBE_MODEL, image: DEFAULT_IMAGE_MODEL },
     });
