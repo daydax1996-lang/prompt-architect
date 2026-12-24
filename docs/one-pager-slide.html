@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<title>Prompt Architect — Avant / Maintenant</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1600px; height: 900px; overflow: hidden; }
+  body {
+    background: #0b0e13; color: #e6e9ef;
+    font-family: "Segoe UI", Inter, system-ui, Arial, sans-serif;
+    padding: 56px 64px; position: relative;
+    display: flex; flex-direction: column; gap: 28px;
+  }
+  .top { display: flex; align-items: baseline; gap: 18px; }
+  .top h1 { font-size: 54px; font-weight: 800; letter-spacing: -.02em; }
+  .top span { color: #60a5fa; font-size: 15px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; flex: 1; }
+  .card { border: 1px solid #232a36; background: #11151c; border-radius: 10px; padding: 26px 30px; }
+  .card h2 { font-size: 15px; letter-spacing: .12em; text-transform: uppercase; font-weight: 800; margin-bottom: 14px; }
+  .card ul { list-style: none; }
+  .card li { font-size: 26px; line-height: 1.45; color: #c7d0de; padding-left: 26px; position: relative; }
+  .card li::before { content: ""; position: absolute; left: 0; top: 17px; width: 9px; height: 9px; border-radius: 99px; background: #60a5fa; }
+  .card.after li::before { background: #34d399; }
+  .card.before li::before { background: #f87171; }
+  .card.before { border-left: 5px solid #f87171; }
+  .card.after { border-left: 5px solid #34d399; }
+  .card.after li b { color: #fff; font-weight: 700; }
+  .strip { border: 1px solid #2a3a55; background: #0f1622; border-radius: 10px; padding: 18px 30px; border-left: 5px solid #60a5fa; }
+  .strip h2 { font-size: 15px; letter-spacing: .12em; text-transform: uppercase; color: #60a5fa; font-weight: 800; margin-bottom: 8px; }
+  .strip p { font-size: 24px; color: #c7d0de; }
+  .strip p b { color: #60a5fa; }
+  .price { position: absolute; top: 56px; right: 64px; color: #34d399; font-size: 15px; font-weight: 700; border: 1px solid #34d399; border-radius: 6px; padding: 8px 14px; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <span>Prompt Architect · Studio IA</span>
+    <h1>Avant → Maintenant</h1>
+  </div>
+  <div class="price">✨ 1,04 $ US de frais d’API</div>
+
+  <div class="cols">
+    <section class="card before">
+      <h2>Avant</h2>
+      <ul>
+        <li>8 onglets dispersés</li>
+        <li>formulaire unique, figé</li>
+        <li>aucune aide au choix</li>
+        <li>1 seul modèle</li>
+      </ul>
+    </section>
+    <section class="card after">
+      <h2>Maintenant</h2>
+      <ul>
+        <li><b>4 onglets</b>, un studio clair</li>
+        <li><b>5 questions</b> pour affiner</li>
+        <li><b>coût des tokens</b> chiffré</li>
+        <li><b>prompt + maquette + plateformes</b></li>
+      </ul>
+    </section>
+  </div>
+
+  <div class="strip">
+    <h2>Potentiel</h2>
+    <p><b>OpenCode · DeepSeek</b> pour construire plus vite — <b>Export &amp; MCP</b> (Muse, Notion…) — <b>app installable</b></p>
+  </div>
+</body>
+</html>

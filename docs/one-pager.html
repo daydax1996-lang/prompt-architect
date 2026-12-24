@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prompt Architect — Avant / Maintenant</title>
+<style>
+  :root {
+    --bg: #0b0e13; --elev: #11151c; --sunken: #080a0e; --border: #232a36; --border-strong: #2f3847;
+    --text: #e6e9ef; --muted: #94a0b4; --faint: #647083;
+    --accent: #60a5fa; --accent-strong: #3b82f6; --accent-soft: rgba(96,165,250,.12); --accent-border: rgba(96,165,250,.35);
+    --ok: #34d399; --warn: #fbbf24; --danger: #f87171;
+    --r: 6px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: Inter, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    line-height: 1.5; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 60px; }
+  .eyebrow { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+  h1 { font-size: clamp(26px, 4vw, 40px); margin: 6px 0 4px; letter-spacing: -.02em; }
+  .sub { color: var(--muted); font-size: 15px; max-width: 760px; }
+  .hero { padding-bottom: 22px; border-bottom: 1px solid var(--border); margin-bottom: 26px; }
+  .hero .tag { display: inline-block; margin-top: 12px; padding: 4px 10px; border: 1px solid var(--accent-border); background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; border-radius: var(--r); }
+
+  .grid { display: grid; gap: 16px; }
+  .two { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+
+  .card { background: var(--elev); border: 1px solid var(--border); border-radius: var(--r); padding: 16px 18px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); margin: 0 0 10px; font-weight: 700; }
+  .card h3 { font-size: 15px; margin: 0 0 4px; }
+  .card p { margin: 0; color: var(--muted); font-size: 13.5px; }
+
+  .before { border-left: 3px solid var(--danger); }
+  .after  { border-left: 3px solid var(--ok); }
+  .future { border-left: 3px solid var(--accent); }
+
+  .kv { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
+  .kv .row { display: flex; gap: 10px; font-size: 13px; }
+  .kv .k { flex: 0 0 38%; color: var(--faint); }
+  .kv .v { flex: 1; color: var(--text); }
+
+  .pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; border: 1px solid var(--border-strong); color: var(--muted); margin: 2px 4px 2px 0; }
+  .pill.ok { color: var(--ok); border-color: var(--ok); }
+  .pill.warn { color: var(--warn); border-color: var(--warn); }
+  .pill.acc { color: var(--accent); border-color: var(--accent); }
+
+  ul.clean { list-style: none; padding: 0; margin: 0; }
+  ul.clean li { position: relative; padding-left: 18px; margin: 7px 0; font-size: 13.5px; color: var(--muted); }
+  ul.clean li::before { content: "•"; position: absolute; left: 2px; color: var(--accent); font-weight: 700; }
+  ul.clean li b { color: var(--text); font-weight: 600; }
+
+  .section { margin-top: 26px; }
+  .section > h2 { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); margin: 0 0 12px; font-weight: 700; }
+
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+  @media (max-width: 760px) { .tabs { grid-template-columns: repeat(2, 1fr); } }
+  .tab { background: var(--sunken); border: 1px solid var(--border-strong); border-radius: var(--r); padding: 8px; font-size: 12px; }
+  .tab b { display: block; color: var(--text); font-size: 12.5px; }
+  .tab span { color: var(--faint); font-size: 11px; }
+
+  .cost { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 760px) { .cost { grid-template-columns: 1fr; } }
+  .big { font-size: 44px; font-weight: 800; letter-spacing: -.03em; color: var(--ok); line-height: 1; }
+  .big small { font-size: 14px; color: var(--faint); font-weight: 600; letter-spacing: 0; }
+  .bar { height: 10px; background: var(--sunken); border: 1px solid var(--border); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--ok)); width: 62%; }
+  .note { font-size: 11.5px; color: var(--faint); margin-top: 10px; }
+
+  footer { margin-top: 34px; padding-top: 18px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--faint); }
+  .kbd { font-family: "JetBrains Mono", Consolas, monospace; font-size: 11px; background: var(--sunken); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="eyebrow">Prompt Architect · Studio IA</div>
+    <h1>Avant → Maintenant</h1>
+    <p class="sub">Ce que l’outil faisait au départ, ce qu’il fait aujourd’hui, et ce qu’il peut devenir demain.
+      Un outil qui ne se contente plus de « générer », mais qui <b>conseille, chiffre et adapte</b> la réponse au besoin réel.</p>
+    <span class="tag">✨ Conçu et reconstruit entièrement — pour 1,04 $ US de frais d’API</span>
+  </header>
+
+  <!-- AVANT / APRÈS -->
+  <div class="grid two">
+    <section class="card before">
+      <h2>Avant</h2>
+      <h3>Un « générateur de prompts » à 8 onglets</h3>
+      <p>Une app qui appelait Gemini pour produire du texte, des images, de la musique, des vidéos…</p>
+      <ul class="clean">
+        <li><b>Onglets dispersés</b> : Texte, Code, Image, Vidéo, Audio, Expérience, Compositeur, Musique</li>
+        <li><b>Forme figée</b> : formulaire « Rôle / Tâche / Contexte / Restrictions / Ton / Format » — le même pour tout le monde</li>
+        <li><b>Aucune aide à la décision</b> : pas de coût, pas de comparaison, pas de recommandation de modèle</li>
+        <li><b>Interface mixte</b> FR/EN/ES, peu lisible, thème sombre uniquement</li>
+        <li><b>Dépendant d’un seul modèle</b> (Gemini), tout ou rien en cas d’erreur</li>
+      </ul>
+      <div style="margin-top:10px">
+        <span class="pill">8 onglets</span><span class="pill">1 fournisseur</span><span class="pill">0 aide au choix</span><span class="pill">pas d’export</span>
+      </div>
+    </section>
+
+    <section class="card after">
+      <h2>Maintenant</h2>
+      <h3>Un studio de décision &amp; de dimensionnement IA</h3>
+      <p>On décrit un besoin → l’outil choisit le modèle le plus efficace, chiffre le coût, rédige le prompt et esquisse le résultat.</p>
+      <ul class="clean">
+        <li><b>4 espaces seulement</b> : Studio · Comparer · Outils IA · Paramètres</li>
+        <li><b>Studio</b> : tâche (texte ou dictée) → type de besoin → profil (Économique / Coût par tâche / Qualité) → <b>5 questions de clarification</b> (réponse écrite ou vocale) → recommandation</li>
+        <li><b>Dimensionnement des tokens</b> : scénario « prompt optimisé » vs « mal conçu » (jusqu’à ×2,6), coût estimé</li>
+        <li><b>Prompt final</b> + stratégie, prêt à copier</li>
+        <li><b>Aperçu visuel</b> adapté au besoin (maquette d’écran, pochette d’album, visuel pour une musique…)</li>
+        <li><b>Plan par phases</b> : un modèle adapté à chaque phase (simple → économe, complexe → puissant)</li>
+        <li><b>Feuille de route + plateformes</b> recommandées (Vercel, Supabase, Neon, Suno, Midjourney…) avec plans, limites et coûts</li>
+        <li><b>Conformité</b> : RGPD, résidence UE, entraînement, rétention, AI Act, points juridiques à considérer</li>
+        <li><b>Comparer</b> : simulateur de coûts + 5 graphiques (classement, qualité/prix, décomposition, coût par tâche, tendance)</li>
+        <li><b>Outils IA</b> : annuaire curaté (gratuit / freemium / payant) avec liens</li>
+        <li><b>FR · EN · ES</b>, <b>thème clair/sombre</b>, <b>devises</b> (EUR, USD, XAF, XOF, CHF), <b>mobile propre</b></li>
+      </ul>
+      <div style="margin-top:10px">
+        <span class="pill ok">4 onglets</span><span class="pill ok">2 fournisseurs (Gemini + Groq)</span><span class="pill ok">auto-détection du besoin</span><span class="pill ok">web app, mobile</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- LES 4 ESPACES -->
+  <div class="section">
+    <h2>Les 4 espaces</h2>
+    <div class="tabs">
+      <div class="tab"><b>Studio</b><span>Conseil, clarification, prompt, maquette, phases, coût</span></div>
+      <div class="tab"><b>Comparer</b><span>Simulateur + 5 graphes</span></div>
+      <div class="tab"><b>Outils IA</b><span>Annuaire + plateformes</span></div>
+      <div class="tab"><b>Paramètres</b><span>Thème, langue, devise, fournisseurs</span></div>
+    </div>
+  </div>
+
+  <!-- COMMENT ÇA MARCHE -->
+  <div class="section">
+    <h2>Le parcours, en 3 temps</h2>
+    <div class="grid two">
+      <section class="card">
+        <h3>1 · Décrire</h3>
+        <p>Texte libre ou dictée vocale. Le <b>type de besoin</b> est pré-coché automatiquement d’après la phrase (application, musique, image, vidéo, texte, audio…), modifiable.</p>
+      </section>
+      <section class="card">
+        <h3>2 · Affiner</h3>
+        <p><b>5 questions</b> générées pour ce besoin précis (pour une musique : tempo, instruments, voix… ; pour une app : écrans, données, techno…). Réponses tapées ou enregistrées au micro, un bouton par question.</p>
+      </section>
+      <section class="card">
+        <h3>3 · Obtenir</h3>
+        <p>Modèle recommandé + coût par tâche, prompt final, aperçu visuel, plan par phases, feuille de route, plateformes et coût total du projet — puis <b>Analyser dans Comparer</b> pour voir la suite.</p>
+      </section>
+      <section class="card">
+        <h3>Ce qui alimente la décision</h3>
+        <p><b>OpenRouter</b> (35 modèles, prix à jour), une base curatée, <b>Artificial Analysis</b> (scores qualité / coût par tâche, dès qu’une clé est ajoutée), et les <b>taux de change</b> (quotidiens). Rafraîchissement auto toutes les 6 h.</p>
+      </section>
+    </div>
+  </div>
+
+  <!-- COÛT RÉEL -->
+  <div class="section card">
+    <h2>Ce que l’outil a coûté</h2>
+    <div class="cost">
+      <div>
+        <div class="big">1,04 $ <small>US (~0,97 €)</small></div>
+        <div class="bar"><i></i></div>
+        <p class="note">Budget réel dépensé pour reconstruire l’application et la tester de bout en bout
+          (clés Gemini + Groq : texte, maquettes, dictée/transcription).</p>
+      </div>
+      <div>
+        <div class="kv">
+          <div class="row"><span class="k">Modèle texte</span><span class="v">Gemini 3.1 Flash-Lite (0,25 $/M in)</span></div>
+          <div class="row"><span class="k">Maquette</span><span class="v">gemini-3.1-flash-lite-image (~0,004 $/image)</span></div>
+          <div class="row"><span class="k">Transcription</span><span class="v">Groq Whisper (~0,04 $/h audio)</span></div>
+          <div class="row"><span class="k">API payante</span><span class="v">Gemini + Groq (2 clés)</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- POTENTIEL -->
+  <div class="section card future">
+    <h2>Le potentiel, ensuite</h2>
+    <ul class="clean">
+      <li><b>PWA installable</b> (ajouter à l’écran d’accueil, Android & iOS) — puis APK / store si le produit grandit</li>
+      <li><b>Export &amp; interopérabilité</b> : JSON / Markdown / CSV, webhooks, connecteurs (Notion, Airtable, n8n, Make), serveur <b>MCP</b> pour Muse et autres agents</li>
+      <li><b>Plus de fournisseurs</b> : DeepSeek, Mistral, OpenRouter (Qwen, GLM, Kimi…) — l’architecture est déjà prête</li>
+      <li><b>Liste d’outils étendue</b> (+ de 40 aujourd’hui) et fiches mises à jour en continu</li>
+      <li><b>Déploiement stable</b> (URL permanente) et comptes/utilisateurs si besoin</li>
+      <li><b>Analyses plus fines</b> : coût par tâche réel, suivi de consommation, historique de prix</li>
+    </ul>
+  </div>
+
+  <footer>
+    Prompt Architect — studio IA multi-modèles. Document de synthèse Avant / Maintenant.
+    <br>Information indicative, ne constitue pas un conseil juridique. Les prix des modèles évoluent (données au 22–23 décembre 2026).
+  </footer>
+</div>
+</body>
+</html>
