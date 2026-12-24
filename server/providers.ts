@@ -222,11 +222,43 @@ function makeGroq(): AIProvider {
 }
 
 // ---------------------------------------------------------------------------
+// DeepSeek (OpenAI-compatible) — texte uniquement
+// ---------------------------------------------------------------------------
+
+function makeDeepSeek(): AIProvider {
+  const apiKey = process.env.DEEPSEEK_API_KEY;
+  return {
+    id: 'deepseek',
+    label: 'DeepSeek',
+    capabilities: { text: true, transcribe: false, image: false },
+    isConfigured: () => !!apiKey,
+    async generateText(req) {
+      if (!apiKey) throw providerError('missing_key', 'DEEPSEEK_API_KEY is not configured');
+      const model = req.model || 'deepseek-flash';
+      const res = await withRetry(() => fetch('https://api.deepseek.com/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({
+          model,
+          messages: [
+            ...(req.systemInstruction ? [{ role: 'system', content: req.systemInstruction }] : []),
+            { role: 'user', content: req.prompt },
+          ],
+        }),
+      }));
+      if (!res.ok) throw providerError('upstream', `DeepSeek HTTP ${res.status}`);
+      const json: any = await res.json();
+      return { text: json?.choices?.[0]?.message?.content || '', model, provider: 'deepseek' };
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Registry
 // ---------------------------------------------------------------------------
 
 export function getProviders(): AIProvider[] {
-  return [makeGemini(), makeGroq()];
+  return [makeGemini(), makeGroq(), makeDeepSeek()];
 }
 
 export function getProvider(id: string): AIProvider | undefined {
