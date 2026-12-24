@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeMediaCost, heroPlusVariantsCost, splitCosts } from '../src/lib/media';
+import { computeMediaCost, heroPlusVariantsCost, pilotCost, splitCosts, isPriceStale, priceAgeDays, resolveVariantPrice, findUsageProfile } from '../src/lib/media';
 import { detectNeed, missingCritical, criticalKeys, fillTemplate, answersToVariables } from '../src/lib/brief';
 import { buildDeliverables, buildFinalPrompt, buildFfmpegCommand, buildProductionPack, DEFAULT_BUDGET_CAP_USD } from '../src/lib/pack';
 import { recommendByPhase, phaseUsageKind, phasesForDomains } from '../src/lib/phases';
@@ -48,6 +48,60 @@ describe('calculateur de segments vidéo', () => {
   it('retake et réserve sont bornés', () => {
     const c = computeMediaCost({ ...base, retakePct: 5, reservePct: 9 });
     assert.equal(c.segmentCount, 3 * 2 * 1.8); // retake borné à 80 %
+  });
+});
+
+describe('calculateur par clips (options audio/résolution, min facturable, voix, pilote)', () => {
+  const base = { videos: 2, segmentsPerVideo: 2, segmentDurationSec: 5, pricePerSecondUsd: 0.08, retakePct: 0.3, reservePct: 0.1, budgetCapUsd: 25, imagesPerVideo: 1, imagePriceUsd: 0.004 };
+
+  it('durée minimale facturable (Veo 8 s) : un clip de 5 s est facturé 8 s', () => {
+    const c = computeMediaCost({ ...base, minDurationSec: 8 });
+    // 2 × 2 × 1.3 = 5.2 clips × 8 s = 41.6 s (au lieu de 26 s)
+    assert.ok(Math.abs(c.totalSeconds - 41.6) < 1e-9);
+    assert.ok(Math.abs(c.videoCostUsd - 41.6 * 0.08) < 1e-9);
+  });
+
+  it('variante audio/résolution applique un prix plus élevé', () => {
+    const veo = findUsageProfile('veo-fast')!;
+    const silent = resolveVariantPrice(veo, '720p-silent').priceUsd;
+    const withAudio = resolveVariantPrice(veo, '1080p-audio').priceUsd;
+    assert.equal(silent, 0.08);
+    assert.equal(withAudio, 0.12);
+    assert.ok(computeMediaCost({ ...base, pricePerSecondUsd: withAudio }).mediaTotalUsd > 1.5 * computeMediaCost(base).mediaTotalUsd * 0.9);
+  });
+
+  it('voix off et sous-titres entrent dans le coût média', () => {
+    const without = computeMediaCost(base);
+    const withVoice = computeMediaCost({ ...base, speechPricePerMinuteUsd: 0.20, speechMinutesPerVideo: 0.33, subtitlePricePerMinuteUsd: 0.000667 });
+    assert.ok(withVoice.speechCostUsd > 0);
+    assert.ok(withVoice.mediaTotalUsd > without.mediaTotalUsd);
+    // 2 vidéos × 0,33 min × 0,20 $ = 0,132 $ + sous-titres
+    assert.ok(Math.abs(withVoice.speechCostUsd - (0.132 + 0.00044)) < 1e-6);
+  });
+
+  it('coût par vidéo livrée = total / nb vidéos', () => {
+    const c = computeMediaCost(base);
+    assert.ok(Math.abs(c.perVideoUsd - c.mediaTotalUsd / 2) < 1e-9);
+  });
+
+  it('budget serré détecté au-delà de 70 % du plafond', () => {
+    const tight = computeMediaCost({ ...base, budgetCapUsd: 2 });
+    assert.equal(tight.tightBudget, true);
+    const comfortable = computeMediaCost({ ...base, budgetCapUsd: 100 });
+    assert.equal(comfortable.tightBudget, false);
+  });
+
+  it('scénario pilote : 1 seul clip, sans retake', () => {
+    const p = pilotCost(base);
+    assert.ok(Math.abs(p.segmentCount - 1) < 1e-9);
+    assert.ok(p.mediaTotalUsd < computeMediaCost(base).mediaTotalUsd);
+  });
+
+  it('badge prix périmé au-delà de 30 jours', () => {
+    const now = new Date('2027-02-15T00:00:00Z');
+    assert.equal(isPriceStale('2026-12-24', now), true);
+    assert.equal(isPriceStale('2027-02-01', now), false);
+    assert.ok(priceAgeDays('2026-12-24', new Date('2026-12-30T00:00:00Z')) >= 5);
   });
 });
 
